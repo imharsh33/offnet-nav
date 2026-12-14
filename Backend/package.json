@@ -1,0 +1,13 @@
+{
+  "name": "offnet-nav-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "cleanup:expired": "node scripts/cleanup-expired-maps.mjs",
+    "cleanup:dry-run": "node scripts/cleanup-expired-maps.mjs --dry-run"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

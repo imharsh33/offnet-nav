@@ -1,0 +1,19 @@
+node_modules/
+dist/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+
+# Private keys & service account credentials
+serviceAccountKey.json
+*serviceAccount*.json
+firebase-adminsdk-*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks

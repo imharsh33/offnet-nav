@@ -1,0 +1,80 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isCreator() {
+      return isSignedIn() && request.auth.uid == resource.data.creatorUid;
+    }
+
+    function isPubliclyReadable() {
+      return resource.data.mode == 'permanent' ||
+        (resource.data.mode == 'temporary' &&
+          resource.data.existenceEnd is int &&
+          request.time.toMillis() < resource.data.existenceEnd * 1000);
+    }
+
+    function hasValidMapShape(data, mapId) {
+      return data.keys().hasAll([
+          'id',
+          'creatorUid',
+          'name',
+          'mode',
+          'eventStart',
+          'eventEnd',
+          'existenceEnd',
+          'version',
+          'metadata',
+          'payload'
+        ]) &&
+        data.id is string &&
+        data.id == mapId &&
+        data.creatorUid is string &&
+        data.name is string &&
+        data.name.size() > 0 &&
+        data.name.size() <= 120 &&
+        data.mode in ['temporary', 'permanent'] &&
+        data.eventStart is int &&
+        data.eventEnd is int &&
+        data.existenceEnd is int &&
+        data.version is int &&
+        data.version >= 1 &&
+        data.metadata is map &&
+        data.metadata.originLatLng is list &&
+        data.metadata.originLatLng.size() == 2 &&
+        data.metadata.northOffsetDeg is number &&
+        data.payload is map &&
+        data.payload.nodes is list &&
+        data.payload.edges is list &&
+        data.payload.buildings is list;
+    }
+
+    match /maps/{mapId} {
+      // Visitors fetch a single map by ID; public reads cut off at existenceEnd.
+      // Creators retain read access during the 24h post-expiry grace window.
+      allow get: if isCreator() || isPubliclyReadable();
+
+      // No global public directory; organizers may only query maps they created.
+      allow list: if isCreator();
+
+      allow create: if isSignedIn() &&
+        request.resource.data.creatorUid == request.auth.uid &&
+        hasValidMapShape(request.resource.data, mapId);
+
+      allow update: if isCreator() &&
+        request.resource.data.creatorUid == resource.data.creatorUid &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.version >= resource.data.version &&
+        hasValidMapShape(request.resource.data, mapId);
+
+      allow delete: if isCreator();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
